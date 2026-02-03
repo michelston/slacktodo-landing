@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SlackTodo — Task management that lives where you work</title>
+  <style>
+    :root {
+      --bg: #0f0f13;
+      --surface: #18181f;
+      --surface-hover: #1e1e27;
+      --border: #2a2a35;
+      --text: #e4e4e9;
+      --text-muted: #8b8b9e;
+      --accent: #6c5ce7;
+      --accent-light: #a29bfe;
+      --green: #00b894;
+      --green-dim: #00b89422;
+      --red: #e17055;
+      --red-dim: #e1705522;
+      --yellow: #fdcb6e;
+      --yellow-dim: #fdcb6e22;
+      --slack-purple: #611f69;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      --mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---- NAV ---- */
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      padding: 0 2rem;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 15, 19, 0.8);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 700;
+      font-size: 1.1rem;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .nav-logo .logo-icon {
+      width: 28px;
+      height: 28px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      transition: color 0.2s;
+    }
+
+    .nav-links a:hover { color: var(--text); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1.4rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: var(--font);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-light);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px rgba(108, 92, 231, 0.3);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-hover);
+      border-color: var(--text-muted);
+    }
+
+    .btn-large {
+      padding: 0.85rem 2rem;
+      font-size: 1rem;
+    }
+
+    /* ---- HERO ---- */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6rem 2rem 4rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: -40%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 800px;
+      height: 800px;
+      background: radial-gradient(circle, rgba(108, 92, 231, 0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.4rem 1rem;
+      border-radius: 100px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+    }
+
+    .hero-badge .dot {
+      width: 6px;
+      height: 6px;
+      background: var(--green);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .hero h1 {
+      font-size: clamp(2.5rem, 6vw, 4.2rem);
+      font-weight: 800;
+      line-height: 1.1;
+      max-width: 800px;
+      margin-bottom: 1.5rem;
+      letter-spacing: -0.03em;
+    }
+
+    .hero h1 .highlight {
+      background: linear-gradient(135deg, var(--accent), var(--accent-light));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-sub {
+      font-size: 1.2rem;
+      color: var(--text-muted);
+      max-width: 560px;
+      margin-bottom: 2.5rem;
+      line-height: 1.7;
+    }
+
+    .hero-cta {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 4rem;
+    }
+
+    /* ---- TERMINAL DEMO ---- */
+    .terminal {
+      width: 100%;
+      max-width: 640px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      text-align: left;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.4);
+    }
+
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .terminal-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .terminal-dot.r { background: #e17055; }
+    .terminal-dot.y { background: #fdcb6e; }
+    .terminal-dot.g { background: #00b894; }
+
+    .terminal-title {
+      flex: 1;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .terminal-body {
+      padding: 1.25rem;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      line-height: 1.8;
+      min-height: 260px;
+    }
+
+    .terminal-line {
+      opacity: 0;
+      animation: lineIn 0.3s forwards;
+    }
+
+    .terminal-line .prompt {
+      color: var(--accent-light);
+    }
+
+    .terminal-line .cmd {
+      color: var(--text);
+    }
+
+    .terminal-line .response {
+      color: var(--green);
+    }
+
+    .terminal-line .muted {
+      color: var(--text-muted);
+    }
+
+    .terminal-line .task-id {
+      color: var(--yellow);
+    }
+
+    .terminal-line .overdue {
+      color: var(--red);
+    }
+
+    @keyframes lineIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ---- PAIN SECTION ---- */
+    .section {
+      padding: 6rem 2rem;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent-light);
+      margin-bottom: 1rem;
+    }
+
+    .section-title {
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 1rem;
+      line-height: 1.15;
+    }
+
+    .section-sub {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      max-width: 600px;
+      margin-bottom: 3rem;
+      line-height: 1.7;
+    }
+
+    .pain-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .pain-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    .pain-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .pain-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      margin-bottom: 1rem;
+    }
+
+    .pain-icon.red { background: var(--red-dim); }
+    .pain-icon.yellow { background: var(--yellow-dim); }
+    .pain-icon.green { background: var(--green-dim); }
+
+    .pain-card h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .pain-card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* ---- HOW IT WORKS ---- */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 2rem;
+      counter-reset: step;
+    }
+
+    .step {
+      position: relative;
+      padding: 1.5rem;
+    }
+
+    .step::before {
+      counter-increment: step;
+      content: counter(step);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+    }
+
+    .step h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .step code {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.15rem 0.5rem;
+      color: var(--accent-light);
+    }
+
+    .step p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* ---- FEATURES ---- */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.75rem;
+      transition: border-color 0.2s;
+    }
+
+    .feature-card:hover { border-color: var(--accent); }
+
+    .feature-card .tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      margin-bottom: 0.75rem;
+    }
+
+    .tag.v1 { background: var(--green-dim); color: var(--green); }
+    .tag.v2 { background: rgba(108,92,231,0.15); color: var(--accent-light); }
+
+    .feature-card h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .feature-card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .feature-card code {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      background: rgba(255,255,255,0.05);
+      border-radius: 4px;
+      padding: 0.1rem 0.4rem;
+      color: var(--accent-light);
+    }
+
+    /* ---- QUOTE ---- */
+    .quote-section {
+      padding: 5rem 2rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .quote-card {
+      max-width: 700px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 3rem;
+      position: relative;
+    }
+
+    .quote-card::before {
+      content: '\201C';
+      position: absolute;
+      top: 1rem;
+      left: 1.5rem;
+      font-size: 4rem;
+      color: var(--accent);
+      line-height: 1;
+      font-family: Georgia, serif;
+    }
+
+    .quote-card blockquote {
+      font-size: 1.2rem;
+      line-height: 1.7;
+      margin-bottom: 1.5rem;
+      font-style: italic;
+      color: var(--text);
+    }
+
+    .quote-author {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .quote-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-light));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: #fff;
+    }
+
+    .quote-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .quote-role {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ---- COMPARISON ---- */
+    .comparison {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .comparison-col {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.75rem;
+    }
+
+    .comparison-col.before { border-color: var(--red); border-opacity: 0.3; }
+    .comparison-col.after { border-color: var(--green); }
+
+    .comparison-col h3 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .comparison-col.before h3 { color: var(--red); }
+    .comparison-col.after h3 { color: var(--green); }
+
+    .comparison-col ul {
+      list-style: none;
+    }
+
+    .comparison-col li {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      padding: 0.4rem 0;
+      padding-left: 1.5rem;
+      position: relative;
+      line-height: 1.5;
+    }
+
+    .comparison-col.before li::before {
+      content: '\2717';
+      position: absolute;
+      left: 0;
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .comparison-col.after li::before {
+      content: '\2713';
+      position: absolute;
+      left: 0;
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    /* ---- CTA ---- */
+    .cta-section {
+      padding: 6rem 2rem;
+      text-align: center;
+    }
+
+    .cta-box {
+      max-width: 600px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 3.5rem 2.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cta-box::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-light), var(--green));
+    }
+
+    .cta-box h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      margin-bottom: 0.75rem;
+      letter-spacing: -0.02em;
+    }
+
+    .cta-box p {
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+      font-size: 1.05rem;
+    }
+
+    .cta-buttons {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* ---- FOOTER ---- */
+    footer {
+      padding: 3rem 2rem;
+      border-top: 1px solid var(--border);
+      text-align: center;
+    }
+
+    footer p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    footer a {
+      color: var(--accent-light);
+      text-decoration: none;
+    }
+
+    /* ---- RESPONSIVE ---- */
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
+      .comparison { grid-template-columns: 1fr; }
+      .hero { padding: 5rem 1.25rem 3rem; }
+      .section { padding: 4rem 1.25rem; }
+      .terminal-body { font-size: 0.75rem; padding: 1rem; }
+      .quote-card { padding: 2rem 1.5rem; }
+      .cta-box { padding: 2.5rem 1.5rem; }
+    }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav>
+    <a href="#" class="nav-logo">
+      <span class="logo-icon">/</span>
+      SlackTodo
+    </a>
+    <ul class="nav-links">
+      <li><a href="#problem">Problem</a></li>
+      <li><a href="#how">How It Works</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#install" class="btn btn-primary">Add to Slack</a></li>
+    </ul>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-badge">
+      <span class="dot"></span>
+      Built for executive operating teams
+    </div>
+    <h1>Your tasks live in Slack.<br><span class="highlight">Now your to-do list can too.</span></h1>
+    <p class="hero-sub">
+      SlackTodo captures commitments the moment they happen &mdash; no app-switching, no syncing, no workflows your CEO will abandon in a week.
+    </p>
+    <div class="hero-cta">
+      <a href="#install" class="btn btn-primary btn-large">Add to Slack</a>
+      <a href="#how" class="btn btn-secondary btn-large">See how it works</a>
+    </div>
+
+    <!-- TERMINAL DEMO -->
+    <div class="terminal" id="demo-terminal">
+      <div class="terminal-bar">
+        <span class="terminal-dot r"></span>
+        <span class="terminal-dot y"></span>
+        <span class="terminal-dot g"></span>
+        <span class="terminal-title">#ceo-office</span>
+      </div>
+      <div class="terminal-body" id="terminal-body">
+      </div>
+    </div>
+  </section>
+
+  <!-- PAIN POINTS -->
+  <section class="section" id="problem">
+    <p class="section-label">The problem</p>
+    <h2 class="section-title">You've tried everything.<br>Nothing sticks.</h2>
+    <p class="section-sub">
+      Todoist, Notion, Apple Notes, Google Docs &mdash; they all work great until your team forgets to open them. The real issue was never the tool. It was the tab.
+    </p>
+    <div class="pain-grid">
+      <div class="pain-card">
+        <div class="pain-icon red">&#x1F50D;</div>
+        <h3>Tasks vanish into threads</h3>
+        <p>Commitments made in Slack threads and DMs have no capture mechanism. They exist as memory, and memory fails.</p>
+      </div>
+      <div class="pain-card">
+        <div class="pain-icon yellow">&#x23F0;</div>
+        <h3>Mornings wasted on archaeology</h3>
+        <p>30 minutes every morning re-reading yesterday's Slack to reconstruct what's due. That's 10+ hours a month of prep time.</p>
+      </div>
+      <div class="pain-card">
+        <div class="pain-icon red">&#x1F6AB;</div>
+        <h3>No one knows who owns what</h3>
+        <p>"Didn't you say you'd handle that?" Verbal commitments in chat have no accountability trail.</p>
+      </div>
+      <div class="pain-card">
+        <div class="pain-icon yellow">&#x1F500;</div>
+        <h3>Context-switching kills adoption</h3>
+        <p>Every external tool adds friction. Your CEO will use it Monday, forget it by Wednesday, and you're back to square one.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="section" id="how">
+    <p class="section-label">How it works</p>
+    <h2 class="section-title">Four commands. That's the whole app.</h2>
+    <p class="section-sub">
+      If your team can type in Slack, they can use SlackTodo. No onboarding, no training, no settings to configure.
+    </p>
+    <div class="steps">
+      <div class="step">
+        <h3>Capture</h3>
+        <p>Type <code>/todo</code> followed by the task. Dates and assignees are parsed automatically.</p>
+      </div>
+      <div class="step">
+        <h3>View</h3>
+        <p>Type <code>/todo list</code> to see every open task, sorted by due date. Filter by person or overdue.</p>
+      </div>
+      <div class="step">
+        <h3>Complete</h3>
+        <p>Type <code>/todo done 5</code> to mark task #5 as done. It's gone from the list. No ceremony.</p>
+      </div>
+      <div class="step">
+        <h3>Forget about it</h3>
+        <p>Tasks are stored persistently. They survive restarts, weekends, and your CEO's short attention span.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- BEFORE / AFTER -->
+  <section class="section">
+    <p class="section-label">Before &amp; After</p>
+    <h2 class="section-title">Monday morning, two ways</h2>
+    <p class="section-sub">Same team, same workload. Different system.</p>
+    <div class="comparison">
+      <div class="comparison-col before">
+        <h3>&#x26A0; Without SlackTodo</h3>
+        <ul>
+          <li>Scroll through 6 channels looking for action items</li>
+          <li>Check pinned messages (half are stale)</li>
+          <li>Open Notion &mdash; last updated 9 days ago</li>
+          <li>DM the CoS: "did we ever send that LP update?"</li>
+          <li>Reconstruct the week from memory</li>
+          <li>Miss the board deck deadline (again)</li>
+        </ul>
+      </div>
+      <div class="comparison-col after">
+        <h3>&#x2714; With SlackTodo</h3>
+        <ul>
+          <li>Type <code>/todo list</code></li>
+          <li>See 5 open tasks sorted by due date</li>
+          <li>Two are overdue &mdash; handle immediately</li>
+          <li>One is assigned to the CEO &mdash; flag it</li>
+          <li>Morning prep done before coffee is cold</li>
+          <li>Nothing falls through the cracks</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <p class="section-label">Features</p>
+    <h2 class="section-title">Deliberately simple. Ruthlessly useful.</h2>
+    <p class="section-sub">
+      v1 ships with the minimum surface area needed to replace every sticky note, Google Doc, and DM-to-self in your workflow.
+    </p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <span class="tag v1">v1</span>
+        <h3>Natural language dates</h3>
+        <p>"by Friday", "tomorrow", "end of week", "Jan 15" &mdash; just type naturally. <code>chrono</code> handles the parsing.</p>
+      </div>
+      <div class="feature-card">
+        <span class="tag v1">v1</span>
+        <h3>@mention assignment</h3>
+        <p>Include <code>@ceo</code> or <code>@cos</code> in the task and it's assigned automatically. No assignment dropdowns.</p>
+      </div>
+      <div class="feature-card">
+        <span class="tag v1">v1</span>
+        <h3>Filtered views</h3>
+        <p><code>/todo list mine</code> for your tasks. <code>/todo list overdue</code> for fires. <code>/todo list @ceo</code> for the boss.</p>
+      </div>
+      <div class="feature-card">
+        <span class="tag v1">v1</span>
+        <h3>Persistent storage</h3>
+        <p>Tasks survive app restarts, workspace changes, and long weekends. No data lives in Slack's ephemeral memory.</p>
+      </div>
+      <div class="feature-card">
+        <span class="tag v2">v2</span>
+        <h3>Emoji capture</h3>
+        <p>React to any message with a target emoji to turn it into a task. Zero typing required.</p>
+      </div>
+      <div class="feature-card">
+        <span class="tag v2">v2</span>
+        <h3>Daily digest</h3>
+        <p>Automated 8 AM DM with today's tasks per person. Your morning prep, delivered before you ask.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUOTE -->
+  <section class="quote-section">
+    <div class="quote-card">
+      <blockquote>
+        If I can type /todo in Slack and trust that nothing falls through the cracks, I'll mass-delete every other productivity app on my phone.
+      </blockquote>
+      <div class="quote-author">
+        <div class="quote-avatar">JR</div>
+        <div>
+          <div class="quote-name">Jordan Reeves</div>
+          <div class="quote-role">Executive Operations Associate, CEO's Office</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta-section" id="install">
+    <div class="cta-box">
+      <h2>Stop losing tasks in Slack.</h2>
+      <p>Install in 30 seconds. No permissions beyond reading slash commands. Works in any channel, any thread, any DM.</p>
+      <div class="cta-buttons">
+        <a href="#" class="btn btn-primary btn-large">Add to Slack</a>
+        <a href="https://github.com" class="btn btn-secondary btn-large">View on GitHub</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <p>SlackTodo &mdash; built for teams of three who can't afford to drop the ball.</p>
+  </footer>
+
+  <script>
+    const sequences = [
+      [
+        { type: 'input', text: '/todo Follow up with legal on board deck by Friday' },
+        { type: 'output', html: '<span class="response">&#10003; Task <span class="task-id">#12</span> created:</span> <span class="muted">"Follow up with legal on board deck" &mdash; due Fri Feb 6</span>' },
+      ],
+      [
+        { type: 'input', text: '/todo list' },
+        { type: 'output', html: '<span class="muted">Open tasks (3)</span>' },
+        { type: 'output', html: '<span class="task-id">#8</span>  Review comp proposal &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="muted">@ceo</span> &nbsp; <span class="overdue">overdue</span>' },
+        { type: 'output', html: '<span class="task-id">#10</span> Send LP update draft &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="muted">@jordan</span> &nbsp; <span class="response">today</span>' },
+        { type: 'output', html: '<span class="task-id">#12</span> Follow up with legal &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span class="muted">@jordan</span> &nbsp; <span class="muted">Fri Feb 6</span>' },
+      ],
+      [
+        { type: 'input', text: '/todo done 10' },
+        { type: 'output', html: '<span class="response">&#10003; Task <span class="task-id">#10</span> complete:</span> <span class="muted">"Send LP update draft"</span>' },
+      ],
+    ];
+
+    const body = document.getElementById('terminal-body');
+    let seqIndex = 0;
+
+    function sleep(ms) {
+      return new Promise(r => setTimeout(r, ms));
+    }
+
+    async function typeLine(text, el) {
+      for (let i = 0; i <= text.length; i++) {
+        el.textContent = text.slice(0, i);
+        await sleep(28);
+      }
+    }
+
+    async function playSequence(seq) {
+      for (const line of seq) {
+        const div = document.createElement('div');
+        div.className = 'terminal-line';
+        if (line.type === 'input') {
+          div.innerHTML = '<span class="prompt">/ </span><span class="cmd"></span>';
+          body.appendChild(div);
+          await typeLine(line.text, div.querySelector('.cmd'));
+          await sleep(400);
+        } else {
+          div.innerHTML = line.html;
+          body.appendChild(div);
+          await sleep(150);
+        }
+        div.style.animationDelay = '0s';
+      }
+    }
+
+    async function runDemo() {
+      while (true) {
+        for (const seq of sequences) {
+          await playSequence(seq);
+          await sleep(2200);
+        }
+        await sleep(1500);
+        body.innerHTML = '';
+        await sleep(600);
+      }
+    }
+
+    /* Start when terminal scrolls into view */
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) {
+        observer.disconnect();
+        runDemo();
+      }
+    }, { threshold: 0.3 });
+
+    observer.observe(document.getElementById('demo-terminal'));
+  </script>
+</body>
+</html>
